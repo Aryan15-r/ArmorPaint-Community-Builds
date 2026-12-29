@@ -92,7 +92,7 @@ jobs:
         run: |
           $clang = Get-Command clang-cl -ErrorAction SilentlyContinue
           if (-not $clang) {
-            $vswhere = "$env:ProgramFiles(x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+            $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
             if (Test-Path $vswhere) {
               $vs = & $vswhere -latest -products '*' -property installationPath
               $candidate = Join-Path $vs 'VC\Tools\Llvm\bin\clang-cl.exe'
@@ -148,13 +148,13 @@ jobs:
           UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
           UPSTREAM_SHORT: ${{ steps.upstream.outputs.short }}
           UPSTREAM_REF: ${{ steps.upstream.outputs.ref }}
-          BUILD_DATE: ${{ github.run_started_at }}
         shell: pwsh
         run: |
           $archive = Get-ChildItem dist -Filter '*.zip' | Select-Object -First 1
           if (-not $archive) { throw "Validated ZIP archive was not found." }
 
-          $date = (Get-Date -Date $env:BUILD_DATE -Format 'yyyyMMdd')
+          $buildDate = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+          $date = [DateTime]::UtcNow.ToString('yyyyMMdd')
           $tag = "build-$date-$($env:UPSTREAM_SHORT)"
           $notes = @"
           Unofficial community build of ArmorPaint for Windows x64.
@@ -162,7 +162,7 @@ jobs:
           - Upstream: https://github.com/armory3d/armorpaint
           - Upstream ref: $env:UPSTREAM_REF
           - Upstream commit: $env:UPSTREAM_SHA
-          - Build date: $env:BUILD_DATE
+          - Build date (UTC): $buildDate
           - Runner: Windows Server 2022
           - Configuration: Release / x64
 
