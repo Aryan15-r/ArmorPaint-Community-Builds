@@ -76,6 +76,45 @@ jobs:
           "skip=$($alreadyBuilt.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           if ($alreadyBuilt) { Write-Host "This upstream commit is already released." }
 
+      - name: Install Vulkan SDK
+        if: steps.duplicate.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+
+          $release = Invoke-RestMethod -Uri 'https://vulkan.lunarg.com/sdk/latest.json'
+          $version = [string]$release.windows
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            throw 'LunarG did not return a current Windows Vulkan SDK version.'
+          }
+
+          $sdkRoot = "C:\VulkanSDK\$version"
+          $installer = Join-Path $env:RUNNER_TEMP "VulkanSDK-$version-Installer.exe"
+          $url = "https://sdk.lunarg.com/sdk/download/$version/windows/VulkanSDK-$version-Installer.exe"
+
+          Write-Host "Installing Vulkan SDK $version from $url"
+          Invoke-WebRequest -Uri $url -OutFile $installer
+          $process = Start-Process -FilePath $installer -ArgumentList @(
+            '--root', $sdkRoot,
+            '--accept-licenses',
+            '--default-answer',
+            '--confirm-command',
+            'install'
+          ) -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            throw "Vulkan SDK installer exited with code $($process.ExitCode)."
+          }
+
+          $header = Join-Path $sdkRoot 'Include\vulkan\vulkan_core.h'
+          if (-not (Test-Path $header)) {
+            throw "Vulkan SDK installation completed but header is missing: $header"
+          }
+
+          "VULKAN_SDK=$sdkRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "$sdkRoot\Bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          Write-Host "Vulkan SDK $version installed and verified."
+
       - name: Compile ArmorPaint with upstream build system
         if: steps.duplicate.outputs.skip != 'true'
         working-directory: upstream/paint
