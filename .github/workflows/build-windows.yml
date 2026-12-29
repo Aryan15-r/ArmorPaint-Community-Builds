@@ -131,8 +131,19 @@ jobs:
           This project is independent and is not affiliated with or endorsed by the ArmorPaint developers. Support the original developers at https://armorpaint.org.
           "@
 
-          gh release create $tag $archive.FullName --title "ArmorPaint Windows x64 ($date)" --notes $notes
-          if ($LASTEXITCODE -ne 0) { throw "Creating versioned release failed." }
+          $versionedExists = $true
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) { $versionedExists = $false }
+
+          if ($versionedExists) {
+            gh release upload $tag $archive.FullName --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Updating versioned release asset failed." }
+            gh release edit $tag --title "ArmorPaint Windows x64 ($date)" --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw "Updating versioned release notes failed." }
+          } else {
+            gh release create $tag $archive.FullName --title "ArmorPaint Windows x64 ($date)" --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw "Creating versioned release failed." }
+          }
 
           $latestExists = $true
           gh release view latest *> $null
