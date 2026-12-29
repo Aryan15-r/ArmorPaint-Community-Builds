@@ -1,0 +1,16 @@
+# Local upstream checkout
+/upstream/
+
+# Generated build and package output
+/build/
+/dist/
+/_artifacts/
+
+# IDE and OS files
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.user
+*.suo
