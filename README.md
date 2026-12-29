@@ -1,4 +1,4 @@
-armorpaint Compiled
+ArmorPaint Compiled
 ==================
 
 Unofficial Windows builds of [ArmorPaint](https://armorpaint.org), compiled from the official source code by GitHub Actions.
