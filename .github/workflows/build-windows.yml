@@ -76,49 +76,11 @@ jobs:
           "skip=$($alreadyBuilt.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           if ($alreadyBuilt) { Write-Host "This upstream commit is already released." }
 
-      - name: Set up MSBuild
-        if: steps.duplicate.outputs.skip != 'true'
-        uses: microsoft/setup-msbuild@v2
-
-      - name: Set up Visual Studio C++ environment
-        if: steps.duplicate.outputs.skip != 'true'
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-
-      - name: Verify required compiler tools
-        if: steps.duplicate.outputs.skip != 'true'
-        shell: pwsh
-        run: |
-          $clang = Get-Command clang-cl -ErrorAction SilentlyContinue
-          if (-not $clang) {
-            $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-            if (Test-Path $vswhere) {
-              $vs = & $vswhere -latest -products '*' -property installationPath
-              $candidate = Join-Path $vs 'VC\Tools\Llvm\bin\clang-cl.exe'
-              if (Test-Path $candidate) { $clang = Get-Item $candidate }
-            }
-          }
-          if (-not $clang) {
-            throw "clang-cl was not found. Install the Visual Studio C++ Clang Compiler for Windows component on the runner."
-          }
-          Write-Host "Using clang-cl: $($clang.Source)"
-
-      - name: Generate ArmorPaint Visual Studio project
+      - name: Compile ArmorPaint with upstream build system
         if: steps.duplicate.outputs.skip != 'true'
         working-directory: upstream/paint
         shell: cmd
-        run: ..\base\make
-
-      - name: Build Release x64
-        if: steps.duplicate.outputs.skip != 'true'
-        working-directory: upstream/paint
-        shell: pwsh
-        run: |
-          $solution = Join-Path $PWD 'build\ArmorPaint.sln'
-          if (-not (Test-Path $solution)) { throw "Expected solution was not generated: $solution" }
-          msbuild $solution /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
-          if ($LASTEXITCODE -ne 0) { throw "MSBuild failed with exit code $LASTEXITCODE" }
+        run: ..\base\make --compile
 
       - name: Package and validate portable application
         if: steps.duplicate.outputs.skip != 'true'
