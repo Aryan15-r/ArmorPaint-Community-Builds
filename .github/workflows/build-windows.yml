@@ -1,0 +1,192 @@
+name: Build ArmorPaint (Windows x64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: "ArmorPaint branch, tag, or commit (default: main)"
+        required: false
+        type: string
+        default: "main"
+      force:
+        description: "Build even if this upstream commit was already released"
+        required: false
+        type: boolean
+        default: true
+  schedule:
+    - cron: "23 4 * * *"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+      - "scripts/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: armorpaint-windows-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Check out build recipes
+        uses: actions/checkout@v4
+
+      - name: Check out official ArmorPaint source
+        uses: actions/checkout@v4
+        with:
+          repository: armory3d/armorpaint
+          ref: ${{ inputs.upstream_ref || 'main' }}
+          path: upstream
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Record upstream revision
+        id: upstream
+        shell: pwsh
+        run: |
+          $sha = (git -C upstream rev-parse HEAD).Trim()
+          $short = $sha.Substring(0, 12)
+          "sha=$sha" >> $env:GITHUB_OUTPUT
+          "short=$short" >> $env:GITHUB_OUTPUT
+          "ref=${{ inputs.upstream_ref || 'main' }}" >> $env:GITHUB_OUTPUT
+          Write-Host "Building official source commit $sha"
+
+      - name: Skip duplicate scheduled build
+        id: duplicate
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force == false)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $alreadyBuilt = $false
+          try {
+            $body = gh release view latest --json body --jq .body 2>$null
+            if ($body -match 'Upstream commit:\s*([0-9a-f]{40})') {
+              $alreadyBuilt = ($Matches[1] -eq '${{ steps.upstream.outputs.sha }}')
+            }
+          } catch {
+            Write-Host "No previous rolling release found; continuing."
+          }
+          "skip=$($alreadyBuilt.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          if ($alreadyBuilt) { Write-Host "This upstream commit is already released." }
+
+      - name: Set up MSBuild
+        if: steps.duplicate.outputs.skip != 'true'
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Set up Visual Studio C++ environment
+        if: steps.duplicate.outputs.skip != 'true'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Verify required compiler tools
+        if: steps.duplicate.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          $clang = Get-Command clang-cl -ErrorAction SilentlyContinue
+          if (-not $clang) {
+            $vswhere = "$env:ProgramFiles(x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+            if (Test-Path $vswhere) {
+              $vs = & $vswhere -latest -products '*' -property installationPath
+              $candidate = Join-Path $vs 'VC\Tools\Llvm\bin\clang-cl.exe'
+              if (Test-Path $candidate) { $clang = Get-Item $candidate }
+            }
+          }
+          if (-not $clang) {
+            throw "clang-cl was not found. Install the Visual Studio C++ Clang Compiler for Windows component on the runner."
+          }
+          Write-Host "Using clang-cl: $($clang.Source)"
+
+      - name: Generate ArmorPaint Visual Studio project
+        if: steps.duplicate.outputs.skip != 'true'
+        working-directory: upstream/paint
+        shell: cmd
+        run: ..\base\make
+
+      - name: Build Release x64
+        if: steps.duplicate.outputs.skip != 'true'
+        working-directory: upstream/paint
+        shell: pwsh
+        run: |
+          $solution = Join-Path $PWD 'build\ArmorPaint.sln'
+          if (-not (Test-Path $solution)) { throw "Expected solution was not generated: $solution" }
+          msbuild $solution /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { throw "MSBuild failed with exit code $LASTEXITCODE" }
+
+      - name: Package and validate portable application
+        if: steps.duplicate.outputs.skip != 'true'
+        shell: pwsh
+        env:
+          UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
+          UPSTREAM_REF: ${{ steps.upstream.outputs.ref }}
+        run: |
+          ./scripts/package-windows.ps1 -UpstreamDirectory "$PWD/upstream/paint" -OutputDirectory "$PWD/dist"
+
+      - name: Upload diagnostic package
+        if: always() && steps.duplicate.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: armorpaint-windows-build-diagnostics
+          path: |
+            upstream/paint/build/**/*.log
+            upstream/paint/build/**/*.txt
+            dist/**
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Publish versioned and rolling releases
+        if: success() && steps.duplicate.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
+          UPSTREAM_SHORT: ${{ steps.upstream.outputs.short }}
+          UPSTREAM_REF: ${{ steps.upstream.outputs.ref }}
+          BUILD_DATE: ${{ github.run_started_at }}
+        shell: pwsh
+        run: |
+          $archive = Get-ChildItem dist -Filter '*.zip' | Select-Object -First 1
+          if (-not $archive) { throw "Validated ZIP archive was not found." }
+
+          $date = (Get-Date -Date $env:BUILD_DATE -Format 'yyyyMMdd')
+          $tag = "build-$date-$($env:UPSTREAM_SHORT)"
+          $notes = @"
+          Unofficial community build of ArmorPaint for Windows x64.
+
+          - Upstream: https://github.com/armory3d/armorpaint
+          - Upstream ref: $env:UPSTREAM_REF
+          - Upstream commit: $env:UPSTREAM_SHA
+          - Build date: $env:BUILD_DATE
+          - Runner: Windows Server 2022
+          - Configuration: Release / x64
+
+          This project is independent and is not affiliated with or endorsed by the ArmorPaint developers. Support the original developers at https://armorpaint.org.
+          "@
+
+          gh release create $tag $archive.FullName --title "ArmorPaint Windows x64 ($date)" --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw "Creating versioned release failed." }
+
+          $latestExists = $true
+          gh release view latest *> $null
+          if ($LASTEXITCODE -ne 0) { $latestExists = $false }
+
+          if ($latestExists) {
+            gh release upload latest $archive.FullName --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Uploading rolling release asset failed." }
+            gh release edit latest --title "Latest ArmorPaint Windows x64 build" --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw "Updating rolling release notes failed." }
+          } else {
+            gh release create latest $archive.FullName --title "Latest ArmorPaint Windows x64 build" --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw "Creating rolling release failed." }
+          }
+
+      - name: Report skipped build
+        if: steps.duplicate.outputs.skip == 'true'
+        shell: pwsh
+        run: Write-Host "No build required; latest successful release already contains this upstream commit."
