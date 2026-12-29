@@ -90,17 +90,17 @@ jobs:
           }
 
           $sdkRoot = "C:\VulkanSDK\$version"
-          $installer = Join-Path $env:RUNNER_TEMP "VulkanSDK-$version-Installer.exe"
-          $url = "https://sdk.lunarg.com/sdk/download/$version/windows/VulkanSDK-$version-Installer.exe"
+          $installer = Join-Path $env:RUNNER_TEMP "vulkansdk-windows-X64-$version.exe"
+          $url = "https://sdk.lunarg.com/sdk/download/$version/windows/vulkansdk-windows-X64-$version.exe"
 
           Write-Host "Installing Vulkan SDK $version from $url"
           Invoke-WebRequest -Uri $url -OutFile $installer
           $process = Start-Process -FilePath $installer -ArgumentList @(
-            '--root', $sdkRoot,
+            'install',
             '--accept-licenses',
-            '--default-answer',
             '--confirm-command',
-            'install'
+            '--accept-messages',
+            "--root=$sdkRoot"
           ) -Wait -PassThru
           if ($process.ExitCode -ne 0) {
             throw "Vulkan SDK installer exited with code $($process.ExitCode)."
