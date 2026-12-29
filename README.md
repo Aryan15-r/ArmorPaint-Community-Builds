@@ -1,81 +1,134 @@
-# ArmorPaint Community Builds
+armorpaint Compiled
+==================
 
-Unofficial, automated Windows x64 builds of [ArmorPaint](https://armorpaint.org), compiled from the official upstream source using GitHub Actions.
+Unofficial Windows builds of [ArmorPaint](https://armorpaint.org), compiled from the official source code by GitHub Actions.
 
-> **Not affiliated with or endorsed by the ArmorPaint / Armory3D developers.** This repository contains build automation and documentation; it does not mirror the upstream source repository.
+![ArmorPaint](https://armorpaint.org/img/git.jpg)
 
-[![Build ArmorPaint (Windows x64)](https://github.com/Aryan15-r/ArmorPaint-Community-Builds/actions/workflows/build-windows.yml/badge.svg)](https://github.com/Aryan15-r/ArmorPaint-Community-Builds/actions/workflows/build-windows.yml)
-[![Latest release](https://img.shields.io/github/v/release/Aryan15-r/ArmorPaint-Community-Builds?label=latest%20build)](https://github.com/Aryan15-r/ArmorPaint-Community-Builds/releases/tag/latest)
+This repository automatically builds the latest available [ArmorPaint source](https://github.com/armory3d/armorpaint) for Windows x64 and publishes the compiled application.
 
-## Download
+**Download:** [Latest Windows x64 build](https://github.com/Aryan15-r/ArmorPaint-Community-Builds/releases/tag/latest)
 
-**[Download the latest Windows x64 build](https://github.com/Aryan15-r/ArmorPaint-Community-Builds/releases/tag/latest)**
+**Build status:** [GitHub Actions](https://github.com/Aryan15-r/ArmorPaint-Community-Builds/actions)
 
-1. Download `ArmorPaint-Windows-x64.zip`.
-2. Extract the archive.
-3. Keep `ArmorPaint.exe` and the `data` folder together.
-4. Run `ArmorPaint.exe`.
+**Official project:** [armorpaint.org](https://armorpaint.org)
 
-These builds are provided as-is and may be less stable than official distributed builds. For official releases and to support development, visit [armorpaint.org](https://armorpaint.org).
+*Note: These are unofficial community builds. This repository is not affiliated with or endorsed by the ArmorPaint or Armory3D developers. Builds are provided as-is and may be less stable than official distributed builds.*
 
-## What this repository does
+Build ArmorPaint
+----------------
 
-- Checks out the official `armory3d/armorpaint` repository at a selected upstream ref.
-- Generates the Windows Visual Studio project using upstream `base/make`.
-- Builds Release / x64 on a Windows GitHub Actions runner.
-- Packages the executable together with exported runtime data.
-- Validates the portable package before publishing.
-- Publishes a versioned release and updates the rolling `latest` release.
-- Checks upstream daily and skips a scheduled build when the same commit is already released.
+The build is made from the official upstream repository:
 
-## Build manually
+[https://github.com/armory3d/armorpaint](https://github.com/armory3d/armorpaint)
 
-1. Open the **Actions** tab.
+The workflow checks out the upstream source, including its submodules, prepares the Windows build environment, compiles the application and packages the executable with its runtime data.
+
+The build currently targets:
+
+- Windows x64
+- Release configuration
+- GitHub Actions Windows Server 2022 runner
+
+The resulting ZIP is intended to be portable. Extract the archive and keep `ArmorPaint.exe` together with the `data` directory.
+
+Download and run
+----------------
+
+1. Open the [latest release](https://github.com/Aryan15-r/ArmorPaint-Community-Builds/releases/tag/latest).
+2. Download `ArmorPaint-Windows-x64.zip`.
+3. Extract the ZIP file.
+4. Open the extracted folder.
+5. Run `ArmorPaint.exe`.
+
+Do not move the executable away from the `data` folder. Both are required for the application to run correctly.
+
+*Compatibility depends on your Windows version, graphics hardware, drivers and the requirements of the upstream project. A successful build does not guarantee that it will work on every system.*
+
+Automatic updates
+-----------------
+
+This repository checks the official upstream repository automatically every day.
+
+When a new upstream commit is detected, GitHub Actions starts a new Windows build. After a successful build, the workflow publishes a versioned release and updates the rolling **latest** release.
+
+If the upstream source has not changed since the previous scheduled build, the workflow skips the duplicate build.
+
+You can also start a build manually:
+
+1. Open the [Actions page](https://github.com/Aryan15-r/ArmorPaint-Community-Builds/actions).
 2. Select **Build ArmorPaint (Windows x64)**.
-3. Click **Run workflow**.
-4. Leave upstream ref as `main`, or enter a branch, tag, or commit.
-5. Click **Run workflow**.
+3. Select **Run workflow**.
+4. Choose the upstream branch, tag or commit to build. The default is `main`.
+5. Start the workflow.
 
-Manual runs default to forcing a build. Scheduled runs skip a commit already published.
+*Automatic publishing only happens when the build and validation steps complete successfully.*
 
-## Build provenance
+Building on Windows
+-------------------
 
-Every release contains `BUILD-INFO.txt` with the official upstream ref, full commit SHA, build timestamp, platform, configuration and workflow URL.
+The automated workflow is the recommended way to get a compiled build. To compile the official source locally, first install Git and Visual Studio 2022 with the Desktop development with C++ workload and the C++ Clang Compiler for Windows component. Install a Windows SDK supported by the upstream project.
 
-Versioned releases use `build-YYYYMMDD-<upstream-sha>`. The `latest` release is a rolling download.
+Clone the official repository with its submodules:
 
-## Platform and compatibility
+```powershell
+git clone --recurse-submodules https://github.com/armory3d/armorpaint.git
+cd armorpaint\paint
+```
 
-- Target: Windows x64.
-- CI runner: Windows Server 2022.
-- Configuration: Release.
-- Intended user platform: Windows 10 x64 or newer, subject to upstream requirements.
+Generate the Visual Studio project:
 
-A successful CI build does not guarantee compatibility with every Windows installation or graphics driver. Test builds before relying on them for production work.
+```powershell
+..\base\make
+```
 
-## Troubleshooting
+Then open `build\ArmorPaint.sln` in Visual Studio and build **Release / x64**. From a Visual Studio Developer PowerShell, you can also use:
 
-- **Compiler setup fails:** inspect the Visual Studio / Clang toolchain step.
-- **Solution is missing:** inspect the upstream `base/make` generation step.
-- **Executable is missing:** inspect MSBuild output and configuration/platform.
-- **Application exits immediately:** ensure the `data` directory is beside `ArmorPaint.exe`.
-- **Release is not updated:** inspect the release-publishing step and repository Actions permissions.
+```powershell
+msbuild build\ArmorPaint.sln /m /p:Configuration=Release /p:Platform=x64
+```
 
-Workflow logs and available diagnostic files are attached to each run.
+The upstream build layout and requirements may change. Refer to the [official repository](https://github.com/armory3d/armorpaint) for current instructions.
 
-## Upstream project and licensing
+Build information
+-----------------
 
-ArmorPaint is developed by the Armory3D / ArmorPaint contributors. Product names, trademarks, source code, assets and original project rights remain with their respective owners.
+Every published release includes a `BUILD-INFO.txt` file containing the upstream source reference, full commit SHA, build timestamp, target platform, configuration and workflow URL.
 
-- Upstream source: https://github.com/armory3d/armorpaint
-- Official website: https://armorpaint.org
-- Official manual: https://armorpaint.org/manual
-- Upstream license: https://github.com/armory3d/armorpaint/blob/main/LICENSE
+Versioned releases use the upstream commit in their release name. The **latest** release is a rolling download that is replaced by the newest successful build.
 
-This repository does not mirror or bundle the upstream source tree. Review the upstream license and notices before redistributing compiled builds. See [NOTICE.md](NOTICE.md).
+Troubleshooting
+---------------
 
-The MIT License in this repository applies only to original build automation and documentation, not to ArmorPaint or third-party materials.
+- If a build fails, open the corresponding [Actions run](https://github.com/Aryan15-r/ArmorPaint-Community-Builds/actions) and inspect the failed step.
+- If the application does not start, check that the `data` folder is beside `ArmorPaint.exe`.
+- If a new release is not published, check the packaging, validation and release-publishing steps in the workflow.
+- When reporting an issue, include the Actions run URL and upstream commit SHA.
 
-## Contributing
+Official project and support
+----------------------------
 
-Issues and pull requests improving build automation are welcome. Include the workflow run URL and upstream commit SHA when reporting a build failure.
+ArmorPaint is developed by the ArmorPaint / Armory3D contributors. For official information, documentation and project support, use the links below:
+
+- [ArmorPaint official website](https://armorpaint.org)
+- [ArmorPaint manual](https://armorpaint.org/manual)
+- [Official source repository](https://github.com/armory3d/armorpaint)
+- [Official issue tracker](https://github.com/armory3d/armorpaint/issues)
+
+For upstream project questions, feature requests or application bugs, please contact the official project maintainers through their repository and community channels.
+
+License and notices
+-------------------
+
+This repository contains build automation and documentation. It does not mirror the official ArmorPaint source repository.
+
+ArmorPaint source code, product names, trademarks, assets and third-party materials remain subject to their respective owners and licenses. Review the upstream [license](https://github.com/armory3d/armorpaint/blob/main/LICENSE) and the included [NOTICE.md](NOTICE.md) before redistributing compiled builds.
+
+The MIT License in this repository applies only to original build scripts and documentation. It does not replace or override the licenses that apply to ArmorPaint or its dependencies.
+
+Contributing
+------------
+
+Suggestions and pull requests that improve the build workflow, packaging or documentation are welcome.
+
+When opening an issue about a failed build, please provide the workflow run URL and the upstream commit SHA so the problem can be investigated.
