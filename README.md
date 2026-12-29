@@ -5,7 +5,7 @@ Unofficial Windows builds of [ArmorPaint](https://armorpaint.org), compiled from
 
 ![ArmorPaint](https://armorpaint.org/img/git.jpg)
 
-This repository automatically builds the latest available [ArmorPaint source](https://github.com/armory3d/armorpaint) for Windows x64 and publishes the compiled application.
+This repository is focused on **the latest version of ArmorPaint**, not a catalogue of older releases. It automatically builds the current official [ArmorPaint source](https://github.com/armory3d/armorpaint) for Windows x64 and publishes the compiled application. The goal is to keep one straightforward download up to date as upstream development moves forward.
 
 **Download:** [Latest Windows x64 build](https://github.com/Aryan15-r/ArmorPaint-Community-Builds/releases/tag/latest)
 
@@ -48,7 +48,7 @@ Do not move the executable away from the `data` folder. Both are required for th
 Automatic updates
 -----------------
 
-This repository checks the official upstream repository automatically every day.
+This repository checks the official upstream repository automatically every day and follows its latest development branch (`main`) by default. It is intended to provide the newest successfully compiled Windows build, rather than maintain separate download channels for legacy ArmorPaint versions.
 
 When a new upstream commit is detected, GitHub Actions starts a new Windows build. After a successful build, the workflow publishes a versioned release and updates the rolling **latest** release.
 
@@ -95,7 +95,7 @@ Build information
 
 Every published release includes a `BUILD-INFO.txt` file containing the upstream source reference, full commit SHA, build timestamp, target platform, configuration and workflow URL.
 
-Versioned releases use the upstream commit in their release name. The **latest** release is a rolling download that is replaced by the newest successful build.
+The **latest** release is the main download and is updated whenever a newer upstream build succeeds. Versioned release entries may remain as build records for traceability, but this project does not maintain or recommend older versions as separate supported releases. For the current build, always use the [latest release](https://github.com/Aryan15-r/ArmorPaint-Community-Builds/releases/tag/latest).
 
 Troubleshooting
 ---------------
